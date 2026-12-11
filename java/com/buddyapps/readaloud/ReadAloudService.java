@@ -450,15 +450,18 @@ public class ReadAloudService extends AccessibilityService {
     }
 
     private void setupNavOverlay() {
-        removeNavOverlay();
         if (wm == null) wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         if (wm == null) return;
 
         String sc = Prefs.getShortcut(this);
-        if (!isNavShortcut(sc)) return;
+        if (!isNavShortcut(sc)) {
+            removeNavOverlay();
+            return;
+        }
 
         if (readNavMode() == 2) {
             Log.w(TAG, "nav shortcut set but device uses gesture navigation; no overlay");
+            removeNavOverlay();
             return;
         }
 
@@ -469,18 +472,34 @@ public class ReadAloudService extends AccessibilityService {
         }
 
         // If the same overlay is already in place, keep it (avoids a window-change loop)
+        int index = Prefs.SHORTCUT_BACK.equals(sc) ? 0 : Prefs.SHORTCUT_HOME.equals(sc) ? 1 : 2;
+
+        // Prefer the real button's own bounds (the nav bar's rightmost item is the
+        // keyboard switcher, not Recents; thirds would swallow it).
+        Rect target = navButtonRect(index, bar);
+
+        int left, top, width, height;
+        if (target != null) {
+            left = target.left;
+            top = target.top;
+            width = target.width();
+            height = target.height();
+        } else {
+            int third = bar.width() / 3;
+            if (third <= 0) return;
+            left = bar.left + index * third;
+            top = bar.top;
+            width = third;
+            height = bar.height();
+        }
+        if (width <= 0 || height <= 0) return;
+
+        Rect want = new Rect(left, top, left + width, top + height);
         if (navOverlay != null && sc.equals(navOverlayShortcut)
-                && navOverlayRect != null && navOverlayRect.equals(bar)) {
+                && navOverlayRect != null && navOverlayRect.equals(want)) {
             return;
         }
         removeNavOverlay();
-
-        int index = Prefs.SHORTCUT_BACK.equals(sc) ? 0 : Prefs.SHORTCUT_HOME.equals(sc) ? 1 : 2;
-        int third = bar.width() / 3;
-        if (third <= 0) return;
-        int left = bar.left + index * third;
-        int width = index == 2 ? (bar.right - left) : third;
-        if (width <= 0) return;
 
         final int globalAction = index == 0 ? GLOBAL_ACTION_BACK
                 : index == 1 ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_RECENTS;
@@ -520,7 +539,7 @@ public class ReadAloudService extends AccessibilityService {
         });
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                width, bar.height(),
+                width, height,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -529,13 +548,13 @@ public class ReadAloudService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.x = left;
-        lp.y = bar.top;
+        lp.y = top;
         try {
             wm.addView(v, lp);
             navOverlay = v;
             navOverlayShortcut = sc;
-            navOverlayRect = new Rect(bar);
-            Log.i(TAG, "nav overlay added " + left + "," + bar.top + " " + width + "x" + bar.height());
+            navOverlayRect = new Rect(want);
+            Log.i(TAG, "nav overlay added " + left + "," + top + " " + width + "x" + height);
         } catch (Throwable t) {
             Log.e(TAG, "nav overlay add failed: " + t);
             navOverlay = null;
@@ -594,6 +613,152 @@ public class ReadAloudService extends AccessibilityService {
 
     private boolean isNavShortcut(String s) {
         return Prefs.SHORTCUT_BACK.equals(s) || Prefs.SHORTCUT_HOME.equals(s) || Prefs.SHORTCUT_RECENTS.equals(s);
+    }
+
+    private static class NavItem {
+        final Rect rect;
+        final String label;
+        NavItem(Rect r, String l) { rect = r; label = l; }
+    }
+
+    private static final String[] IME_WORDS = {
+            "ime", "keyboard", "teclado", "clavier", "tastatur", "tastiera", "клавиатура"
+    };
+
+    private static final String[][] NAV_WORDS = {
+            {"back", "atrás", "atras", "retour", "zurück", "zuruck", "indietro", "voltar", "назад"},
+            {"home", "inicio", "accueil", "startseite", "casa", "início", "домой"},
+            {"recents", "recent", "overview", "recientes", "récents", "tâches", "übersicht", "recenti", "недавние"}
+    };
+
+    private boolean isImeLabel(String label) {
+        if (label == null) return false;
+        String l = label.toLowerCase(Locale.ROOT);
+        for (String w : IME_WORDS) if (l.contains(w)) return true;
+        return false;
+    }
+
+    private boolean labelMatches(String label, int index) {
+        if (label == null || index < 0 || index > 2) return false;
+        String l = label.toLowerCase(Locale.ROOT);
+        for (String w : NAV_WORDS[index]) if (l.contains(w)) return true;
+        return false;
+    }
+
+    /**
+     * Bounds of the real nav button at the given position (0 = Back, 1 = Home,
+     * 2 = Recents), read from the nav bar's own accessibility nodes so the
+     * keyboard switcher and the edges are never covered.
+     */
+    private Rect navButtonRect(int index, Rect bar) {
+        try {
+            List<AccessibilityWindowInfo> ws = getWindows();
+            if (ws == null) {
+                Log.w(TAG, "navButtonRect: no windows");
+                return null;
+            }
+            Rect full = displayBounds();
+            if (full == null) full = bar;
+            for (AccessibilityWindowInfo w : ws) {
+                if (w == null || w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
+                Rect b = new Rect();
+                w.getBoundsInScreen(b);
+                if (b.width() <= 0 || b.height() <= 0) continue;
+                if (b.width() < full.width() * 2 / 3) continue;
+                if (b.bottom < full.bottom - 4) continue;
+                if (b.top < full.top + full.height() / 2) continue;
+                if (b.height() > full.height() / 4) continue;
+
+                AccessibilityNodeInfo root = null;
+                try { root = w.getRoot(); } catch (Throwable t) { Log.w(TAG, "navButtonRect: root error " + t); }
+                if (root == null) {
+                    Log.w(TAG, "navButtonRect: nav window root is null");
+                    continue;
+                }
+                List<NavItem> items = new ArrayList<NavItem>();
+                try {
+                    collectNavItems(root, items, 0, b);
+                } finally {
+                    try { root.recycle(); } catch (Throwable ignored) {}
+                }
+                Log.d(TAG, "nav items: " + describeItems(items));
+
+                // 1) Best: the button whose label says so.
+                for (NavItem it : items) {
+                    if (!isImeLabel(it.label) && labelMatches(it.label, index)) {
+                        Rect r = new Rect(it.rect);
+                        r.intersect(bar);
+                        if (r.width() > 0 && r.height() > 0) return r;
+                    }
+                }
+
+                // 2) Otherwise: drop containers and the keyboard switcher, then order left to right.
+                List<NavItem> inner = new ArrayList<NavItem>();
+                for (NavItem it : items) {
+                    if (isImeLabel(it.label)) continue;
+                    boolean outer = false;
+                    for (NavItem o : items) {
+                        if (o == it) continue;
+                        if (!it.rect.equals(o.rect) && it.rect.contains(o.rect)) { outer = true; break; }
+                    }
+                    if (outer) continue;
+                    boolean dup = false;
+                    for (NavItem o : inner) {
+                        if (o.rect.equals(it.rect)) { dup = true; break; }
+                    }
+                    if (!dup) inner.add(it);
+                }
+                List<NavItem> ordered = new ArrayList<NavItem>();
+                int imeEdge = bar.left + (int) (bar.width() * 0.85);
+                for (NavItem it : inner) {
+                    if (it.rect.centerX() > imeEdge) continue; // keyboard switcher sits at the far right
+                    ordered.add(it);
+                }
+                java.util.Collections.sort(ordered, (a, c) -> Integer.compare(a.rect.left, c.rect.left));
+                if (index < ordered.size()) {
+                    Rect r = new Rect(ordered.get(index).rect);
+                    r.intersect(bar);
+                    if (r.width() > 0 && r.height() > 0) return r;
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "navButtonRect failed: " + t);
+        }
+        return null;
+    }
+
+    private String describeItems(List<NavItem> items) {
+        StringBuilder sb = new StringBuilder();
+        for (NavItem it : items) {
+            sb.append('[').append(it.rect.left).append(',').append(it.rect.top)
+                    .append(' ').append(it.rect.width()).append('x').append(it.rect.height())
+                    .append(" \"").append(it.label).append("\"] ");
+        }
+        return sb.toString();
+    }
+
+    private void collectNavItems(AccessibilityNodeInfo node, List<NavItem> out, int depth, Rect bar) {
+        if (node == null || depth > 12) return;
+        try {
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            if (node.isClickable() && r.width() > 8 && r.height() > 8 && Rect.intersects(r, bar)) {
+                CharSequence d = node.getContentDescription();
+                CharSequence t = node.getText();
+                String label = d != null && d.length() > 0 ? d.toString()
+                        : (t != null ? t.toString() : "");
+                out.add(new NavItem(new Rect(r), label));
+            }
+            int n = node.getChildCount();
+            for (int i = 0; i < n; i++) {
+                AccessibilityNodeInfo c = null;
+                try { c = node.getChild(i); } catch (Throwable ignored) {}
+                if (c != null) {
+                    collectNavItems(c, out, depth + 1, bar);
+                    try { c.recycle(); } catch (Throwable ignored) {}
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     // ---------------- Read pill (selection / text field) ----------------
