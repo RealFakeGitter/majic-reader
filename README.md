@@ -1,5 +1,11 @@
 # Majic Reader
 
+this app is VIBE CODED.  I made this for ME but am sharing it for anyone who needs or wants it. If you have a vendetta against a vibe coded abs, simply don't use it.
+
+This is a TTS app that uses your own phones TTS to read what's on your screen.  If you don't want to send all your data to Google or some mega corporation. Or you have a de-google phone that doesn't use Google Assistant and you still want to read everything on your phone. This is the purpose of this app. It includes an automatic language detection (you must have a multilingual TTS already installed on your phone for this work) I paired mine with Sherpa TTS and translated and it works great! It offers you to select any button of your choice to read everything on your screen or you can just select specific text you want it to read. This is great if you just don't want to read long sentences, if you have eye problems and are vision impaired,  or if your driving or preoccupied but have something important you want to read but don't want to take your eyes off of the road.
+
+-------------------------------------------------
+
 Android screen reader built with plain Java and the Android framework (no Gradle/AndroidX).
 
 ## Features
@@ -23,7 +29,7 @@ res/drawable/ic_launcher.xml
 
 ## Build
 Requires JDK 17, Android SDK build-tools (aapt2, d8, apksigner) and android.jar (API 36).
-The included `build-apk.sh` from the Buddy android-app skill builds an APK:
+The included `build-apk.sh`
 
 ```
 aapt2 compile / link res -> base.apk
@@ -34,6 +40,9 @@ zip into apk, zipalign, apksigner sign
 
 Output: `build/app.apk`.
 
-## Install
+## Install 
+Just download the APK from. releases,  
 Enable "Install unknown apps" for your file manager / adb, then install the APK and enable
 the accessibility service in Settings > Accessibility > Majic Reader.
+
+download also available on Appteka 
