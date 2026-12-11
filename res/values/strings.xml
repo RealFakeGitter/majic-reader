@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Majic Reader</string>
+    <string name="read_aloud_action">Read aloud</string>
+    <string name="accessibility_desc">Reads the text on your screen out loud when you press your chosen shortcut. It can also read text you select. Majic Reader only uses this to read screen content aloud and does not collect or share your data.</string>
+</resources>
