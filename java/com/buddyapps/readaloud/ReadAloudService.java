@@ -989,45 +989,253 @@ public class ReadAloudService extends AccessibilityService {
         ensureTts(() -> doSpeak(text));
     }
 
+    private static final String[][] STOPWORDS = {
+            {"en", "the", "and", "of", "to", "in", "is", "that", "for", "you", "it", "with", "on", "are", "be",
+                    "this", "as", "at", "or", "by", "from", "an", "was", "were", "will", "have", "has", "not", "but",
+                    "they", "their", "we", "our", "can", "your", "which", "been", "more", "when", "who", "what",
+                    "how", "all", "any", "would", "should", "about", "into", "than", "them", "these", "such", "also",
+                    "its", "may", "if", "so", "do", "does", "there", "some", "only", "other", "over", "after", "most",
+                    "between", "through", "during", "before", "under", "while", "where", "why", "because", "each",
+                    "both", "those", "being", "had", "her", "his", "she", "he", "him", "my", "me", "us", "am", "very",
+                    "just", "must", "might", "could", "shall", "own", "same", "too", "then", "once", "here", "now",
+                    "well", "even", "still", "way", "every"},
+            {"es", "el", "la", "los", "las", "que", "de", "y", "es", "una", "para", "con", "por", "un", "en", "del",
+                    "se", "su", "sus", "al", "como", "más", "pero", "si", "no", "lo", "le", "ya", "o", "fue", "este",
+                    "esta", "entre", "cuando", "muy", "sin", "sobre", "también", "hasta", "hay", "donde", "quien",
+                    "desde", "todo", "nos", "todos", "uno", "les", "ni", "contra", "otros", "ese", "eso", "ante",
+                    "ellos", "esto", "antes", "algunos", "ser", "son", "está", "están", "era", "han", "sido", "tiene",
+                    "tienen", "puede", "pueden", "debe", "deben", "hacer", "solo", "sólo", "según", "durante", "siempre",
+                    "cada", "otro", "otra", "mismo", "misma", "parte", "así", "aunque", "mientras", "porque", "entonces",
+                    "tanto", "tan", "sí"},
+            {"fr", "le", "la", "les", "des", "est", "et", "une", "un", "pour", "avec", "que", "qui", "dans", "sur",
+                    "pas", "plus", "au", "aux", "ce", "cette", "ces", "par", "sont", "mais", "ou", "où", "nous", "vous",
+                    "ils", "elles", "elle", "il", "on", "se", "sa", "son", "ses", "leur", "leurs", "tout", "tous",
+                    "toute", "comme", "aussi", "être", "été", "avoir", "fait", "faire", "peut", "doit", "sans", "sous",
+                    "entre", "vers", "chez", "donc", "alors", "quand", "lorsque", "depuis", "pendant", "avant", "après",
+                    "encore", "déjà", "toujours", "jamais", "rien", "bien", "très", "trop", "moins", "beaucoup",
+                    "autre", "autres", "même", "mêmes", "chaque", "quelque", "plusieurs", "selon", "afin", "dont",
+                    "ici", "là"},
+            {"de", "der", "die", "das", "und", "ist", "nicht", "mit", "ein", "eine", "einen", "einem", "einer", "auf",
+                    "für", "von", "zu", "den", "dem", "des", "im", "in", "am", "an", "auch", "als", "es", "sie", "er",
+                    "wir", "ihr", "ich", "sich", "bei", "nach", "aus", "um", "wie", "aber", "oder", "wenn", "dass",
+                    "werden", "wird", "wurde", "sind", "war", "waren", "hat", "haben", "hatte", "kann", "können",
+                    "muss", "müssen", "soll", "sollen", "will", "wollen", "noch", "nur", "schon", "sehr", "mehr", "so",
+                    "man", "durch", "über", "unter", "zwischen", "vor", "hinter", "gegen", "ohne", "bis", "seit",
+                    "während", "wegen", "dieser", "diese", "dieses", "diesem", "diesen", "jeder", "jede", "jedes",
+                    "alle", "allen", "beim", "vom", "zum", "zur", "kein", "keine"},
+            {"pt", "os", "as", "nao", "não", "uma", "para", "com", "voce", "você", "que", "do", "da", "dos", "das",
+                    "no", "na", "nos", "nas", "em", "um", "uns", "umas", "por", "pelo", "pela", "pelos", "pelas", "se",
+                    "seu", "sua", "seus", "suas", "mais", "mas", "como", "também", "tambem", "muito", "muita",
+                    "muitos", "muitas", "quando", "onde", "porque", "entre", "sobre", "depois", "antes", "até", "ate",
+                    "sem", "só", "so", "já", "ja", "foi", "era", "são", "sao", "está", "esta", "estão", "estao", "ser",
+                    "ter", "tem", "têm", "pode", "podem", "deve", "devem", "fazer", "aos", "às", "ao", "à", "é", "e"},
+            {"it", "il", "lo", "gli", "che", "per", "una", "sono", "con", "non", "della", "del", "dello", "dei",
+                    "degli", "delle", "di", "da", "dal", "in", "nel", "nella", "nei", "negli", "nelle", "al", "alla",
+                    "ai", "agli", "alle", "è", "e", "un", "uno", "come", "anche", "più", "piu", "ma", "o", "se",
+                    "quando", "dove", "perché", "perche", "tra", "fra", "su", "sul", "sulla", "questo", "questa",
+                    "questi", "queste", "quello", "quella", "suo", "sua", "loro", "essere", "stato", "stata", "hanno",
+                    "ha", "ho", "hai", "abbiamo", "avete", "può", "puo", "possono", "deve", "devono", "fare", "molto",
+                    "molta", "tutti", "tutte", "ogni", "altro", "altra", "ancora", "sempre", "mai", "già", "gia",
+                    "senza", "dopo", "prima", "durante", "contro", "verso", "entro", "cioè", "cioe"},
+            {"nl", "het", "een", "niet", "van", "is", "dat", "met", "voor", "zijn", "de", "den", "der", "en", "in",
+                    "op", "te", "aan", "er", "maar", "om", "ook", "als", "bij", "uit", "nog", "naar", "dan", "worden",
+                    "wordt", "was", "waren", "heeft", "hebben", "had", "kan", "kunnen", "moet", "moeten", "zal",
+                    "zullen", "wil", "willen", "geen", "wel", "meer", "meest", "zeer", "veel", "weinig", "deze", "dit",
+                    "die", "onze", "hun", "zich", "hier", "daar", "waar", "wanneer", "waarom", "hoe", "wat", "wie",
+                    "welke", "alle", "elke", "ander", "andere", "tussen", "onder", "over", "na", "tijdens", "sinds",
+                    "tot", "zonder", "tegen"},
+            {"id", "yang", "dan", "dengan", "untuk", "ini", "itu", "tidak", "dari", "di", "ke", "pada", "dalam",
+                    "adalah", "akan", "atau", "juga", "sudah", "telah", "oleh", "sebagai", "bisa", "dapat", "harus",
+                    "ada", "bukan", "lebih", "sangat", "hanya", "saja", "kami", "kita", "mereka", "dia", "saya", "anda",
+                    "kamu", "nya", "tersebut", "secara", "seperti", "karena", "jika", "kalau", "saat", "ketika",
+                    "setelah", "sebelum", "sampai", "hingga", "tanpa", "antara", "tentang", "atas", "bawah", "luar",
+                    "masih", "belum", "pernah", "selalu", "semua", "setiap", "beberapa", "banyak", "lain", "lainnya",
+                    "satu", "dua"},
+            {"tr", "ve", "bir", "bu", "için", "icin", "ile", "da", "de", "olarak", "çok", "cok", "daha", "en", "gibi",
+                    "kadar", "sonra", "önce", "once", "her", "hiç", "hic", "ama", "fakat", "ancak", "çünkü", "cunku",
+                    "eğer", "eger", "ise", "olan", "olduğu", "oldugu", "olmak", "var", "yok", "değil", "degil", "şu",
+                    "su", "o", "ben", "sen", "biz", "siz", "onlar", "kendi", "bazı", "bazi", "tüm", "tum", "bütün",
+                    "butun", "diğer", "diger", "arasında", "arasinda", "üzerinde", "uzerinde", "altında", "altinda",
+                    "tarafından", "tarafindan", "göre", "gore", "karşı", "karsi", "içinde", "icinde", "dışında",
+                    "disinda", "ne", "nasıl", "nasil", "neden", "niçin", "nicin", "nerede", "zaman", "yıl", "yil",
+                    "gün", "gun", "kişi", "kisi"}
+    };
+
     private Locale detectLocale(String text) {
         if (text == null || text.trim().isEmpty()) return Locale.getDefault();
 
-        // 1) System language classifier (Android 10+)
-        if (Build.VERSION.SDK_INT >= 29) {
-            try {
-                TextClassificationManager tcm = getSystemService(TextClassificationManager.class);
-                if (tcm != null) {
-                    TextClassifier tc = tcm.getTextClassifier();
-                    String sample = text.length() > 800 ? text.substring(0, 800) : text;
-                    TextLanguage tl = tc.detectLanguage(new TextLanguage.Request.Builder(sample).build());
-                    if (tl != null && tl.getLocaleHypothesisCount() > 0) {
-                        android.icu.util.ULocale ul = tl.getLocale(0);
-                        float conf = tl.getConfidenceScore(ul);
-                        if (ul != null && conf >= 0.55f) {
-                            String lang = ul.getLanguage();
-                            if (lang != null && !lang.isEmpty() && !"und".equals(lang)) {
-                                Locale script = detectByScript(text);
-                                if (script != null && !"en".equals(script.getLanguage())
-                                        && !script.getLanguage().equals(lang)) {
-                                    return script;
-                                }
-                                return new Locale(lang);
-                            }
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {}
+        // 1) Non-Latin scripts over the whole text (Russian, Arabic, Greek, Hebrew, Hindi,
+        //    Korean, Japanese, Chinese, Thai)
+        Locale script = detectByScript(text);
+        if (script != null) {
+            Log.d(TAG, "detectLocale: script -> " + script.getLanguage());
+            return script;
         }
 
-        // 2) Script detection (Arabic, Russian, Greek, Hebrew, Hindi, Korean, Japanese, Chinese, Thai)
-        Locale script = detectByScript(text);
-        if (script != null) return script;
+        // 2) Stop-word frequency over the WHOLE text. This is the most reliable signal for
+        //    long texts in Latin-script languages; the system classifier only looks at a
+        //    short sample, which can be thrown off by names, URLs or numbers in a long page.
+        String words = detectByWords(text);
+        Locale classifier = classifyMulti(text);
+        String clfLang = classifier == null ? "-" : classifier.getLanguage();
 
-        // 3) Word-based detection for Latin-script languages
-        Locale latin = detectLatin(text);
-        if (latin != null) return latin;
+        Locale out;
+        if (words != null) {
+            out = new Locale(words);
+        } else if (classifier != null) {
+            out = classifier;
+        } else {
+            out = Locale.getDefault();
+        }
+        Log.d(TAG, "detectLocale: words=" + words + " classifier=" + clfLang
+                + " -> " + out.getLanguage() + " (" + text.length() + " chars)");
+        return out;
+    }
 
-        return Locale.getDefault();
+    /**
+     * Word-frequency language scoring on the whole text, for the common Latin-script
+     * languages. Returns a language code only when the evidence is clear.
+     */
+    private String detectByWords(String text) {
+        if (text == null) return null;
+        String lower = text.toLowerCase(Locale.ROOT);
+        String[] tokens = lower.split("[^\\p{L}]+");
+        if (tokens.length < 6) return null;
+        java.util.HashMap<String, Integer> freq = new java.util.HashMap<String, Integer>();
+        int counted = 0;
+        for (String w : tokens) {
+            if (w.length() == 0) continue;
+            counted++;
+            Integer c = freq.get(w);
+            freq.put(w, c == null ? 1 : c + 1);
+        }
+        if (counted < 6) return null;
+
+        // A word shared by several languages (e.g. "la", "de") counts less than a word
+        // that belongs to one language only.
+        float[] scores = new float[STOPWORDS.length];
+        for (java.util.Map.Entry<String, Integer> e : freq.entrySet()) {
+            String w = e.getKey();
+            int count = e.getValue();
+            int owners = 0;
+            for (String[] row : STOPWORDS) {
+                for (int i = 1; i < row.length; i++) {
+                    if (row[i].equals(w)) {
+                        owners++;
+                        break;
+                    }
+                }
+            }
+            if (owners == 0) continue;
+            float share = (float) count / owners;
+            for (int k = 0; k < STOPWORDS.length; k++) {
+                for (int i = 1; i < STOPWORDS[k].length; i++) {
+                    if (STOPWORDS[k][i].equals(w)) {
+                        scores[k] += share;
+                        break;
+                    }
+                }
+            }
+        }
+
+        int bestIdx = -1;
+        float bestScore = 0f, second = 0f;
+        for (int k = 0; k < scores.length; k++) {
+            float v = scores[k];
+            if (v > bestScore) {
+                second = bestScore;
+                bestScore = v;
+                bestIdx = k;
+            } else if (v > second) {
+                second = v;
+            }
+        }
+        if (bestIdx < 0) return null;
+        // Need a real signal: at least 3 points, at least 2% of all words, and clearly
+        // ahead of the runner-up. Otherwise let the classifier decide.
+        if (bestScore < 3f) return null;
+        if (bestScore < counted * 0.02f) return null;
+        if (bestScore < second * 1.25f) return null;
+        return STOPWORDS[bestIdx][0];
+    }
+
+    /**
+     * System classifier (Android 10+) run on several samples spread across the text and
+     * combined by confidence-weighted vote, so one odd section cannot flip the result.
+     */
+    private Locale classifyMulti(String text) {
+        if (Build.VERSION.SDK_INT < 29 || text == null) return null;
+        try {
+            TextClassificationManager tcm = getSystemService(TextClassificationManager.class);
+            if (tcm == null) {
+                Log.d(TAG, "classifyMulti: no TextClassificationManager");
+                return null;
+            }
+            TextClassifier tc = tcm.getTextClassifier();
+            if (tc == null) {
+                Log.d(TAG, "classifyMulti: no TextClassifier");
+                return null;
+            }
+
+            int len = text.length();
+            final int CHUNK = 600;
+            List<Integer> starts = new ArrayList<Integer>();
+            if (len <= CHUNK * 2) {
+                starts.add(0);
+            } else {
+                final int samples = 5;
+                for (int i = 0; i < samples; i++) {
+                    int start = (int) ((long) (len - CHUNK) * i / (samples - 1));
+                    while (start > 0 && start < len && !Character.isWhitespace(text.charAt(start))) start++;
+                    if (start < len) starts.add(start);
+                }
+            }
+
+            java.util.HashMap<String, Float> weights = new java.util.HashMap<String, Float>();
+            int valid = 0;
+            String lastError = null;
+            for (int start : starts) {
+                int end = Math.min(len, start + CHUNK);
+                if (end - start < 20) continue;
+                String sample = text.substring(start, end);
+                try {
+                    TextLanguage tl = tc.detectLanguage(new TextLanguage.Request.Builder(sample).build());
+                    if (tl == null || tl.getLocaleHypothesisCount() == 0) continue;
+                    android.icu.util.ULocale ul = tl.getLocale(0);
+                    if (ul == null) continue;
+                    String lang = ul.getLanguage();
+                    if (lang == null || lang.isEmpty() || "und".equals(lang)) continue;
+                    float conf = tl.getConfidenceScore(ul);
+                    Float cur = weights.get(lang);
+                    weights.put(lang, (cur == null ? 0f : cur) + Math.max(0.05f, conf));
+                    valid++;
+                } catch (Throwable t) {
+                    lastError = String.valueOf(t);
+                }
+            }
+            if (valid == 0) {
+                Log.d(TAG, "classifyMulti: no votes (" + weights + ") err=" + lastError);
+                return null;
+            }
+
+            String best = null;
+            float bestW = 0f, total = 0f;
+            for (java.util.Map.Entry<String, Float> e : weights.entrySet()) {
+                total += e.getValue();
+                if (e.getValue() > bestW) {
+                    bestW = e.getValue();
+                    best = e.getKey();
+                }
+            }
+            Log.d(TAG, "classifyMulti: votes=" + weights + " valid=" + valid + " err=" + lastError);
+            if (best == null) return null;
+            if (bestW / valid < 0.40f) return null; // not enough agreement
+            if (total > 0 && bestW / total < 0.45f) return null;
+            return new Locale(best);
+        } catch (Throwable t) {
+            Log.w(TAG, "classifyMulti failed: " + t);
+            return null;
+        }
     }
 
     private Locale detectByScript(String text) {
@@ -1063,35 +1271,6 @@ public class ReadAloudService extends AccessibilityService {
         if (hira > total * 0.20f) return Locale.JAPANESE;
         if (han > total * 0.30f) return Locale.CHINESE;
         if (thai > total * 0.30f) return new Locale("th");
-        return null;
-    }
-
-    private Locale detectLatin(String text) {
-        if (text == null) return null;
-        String t = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L} ]", " ").replaceAll("\\s+", " ") + " ";
-        String[][] dict = {
-                {"es", " el ", " la ", " los ", " las ", " que ", " de ", " y ", " es ", " una ", " para ", " con ", " por "},
-                {"fr", " le ", " la ", " les ", " des ", " est ", " et ", " une ", " un ", " pour ", " avec ", " que "},
-                {"de", " der ", " die ", " das ", " und ", " ist ", " nicht ", " mit ", " ein ", " eine ", " auf ", " fuer "},
-                {"pt", " os ", " as ", " nao ", " uma ", " para ", " com ", " voce ", " que ", " do ", " da "},
-                {"it", " il ", " lo ", " gli ", " che ", " per ", " una ", " sono ", " con ", " non ", " della "},
-                {"nl", " het ", " een ", " niet ", " van ", " is ", " dat ", " met ", " voor ", " zijn "},
-                {"tr", " ve ", " bir ", " bu ", " icin ", " ile ", " da ", " de ", " olarak "},
-                {"id", " yang ", " dan ", " dengan ", " untuk ", " ini ", " itu ", " tidak ", " dari "}
-        };
-        String bestLang = null;
-        int bestScore = 0;
-        for (String[] row : dict) {
-            int score = 0;
-            for (int i = 1; i < row.length; i++) {
-                if (t.contains(row[i])) score++;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                bestLang = row[0];
-            }
-        }
-        if (bestLang != null && bestScore >= 2) return new Locale(bestLang);
         return null;
     }
 
